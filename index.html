@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cuando una API confía demasiado: IDOR y Control de Acceso</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Roboto+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style-v2.css">
+
+</head>
+<body>
+
+<button class="sidebar-toggle" onclick="document.querySelector('.sidebar').classList.toggle('open')">☰</button>
+
+<div class="layout-wrapper">
+
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <span class="sidebar-logo-text">Shift Left Security</span>
+      <span class="sidebar-logo-sub">Grupo 9 · Caso IDOR</span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <span class="sidebar-nav-label">Contenido</span>
+      <ul>
+        <li><a href="#que-sucedio" class="active"><span class="nav-num">01</span> Qué sucedió</a></li>
+        <li><a href="#vulnerabilidad"><span class="nav-num">02</span> Vulnerabilidad</a></li>
+        <li><a href="#prevencion"><span class="nav-num">03</span> Cómo evitarla</a></li>
+        <li><a href="#pruebas"><span class="nav-num">04</span> Pruebas</a></li>
+        <li><a href="#herramientas"><span class="nav-num">05</span> Herramientas</a></li>
+        <li><a href="#incidente"><span class="nav-num">06</span> Incidente</a></li>
+        <li><a href="#respuesta"><span class="nav-num">07</span> Respuesta</a></li>
+        <li><a href="#demo"><span class="nav-num">08</span> Demo interactiva</a></li>
+        <li><a href="#leccion"><span class="nav-num">09</span> Lección final</a></li>
+        <li><a href="#codigo"><span class="nav-num">10</span> Código: antes y después</a></li>
+        <li><a href="#crucigrama"><span class="nav-num">11</span> Crucigrama</a></li>
+        <li><a href="#reflexion"><span class="nav-num">12</span> Reflexión final</a></li>
+      </ul>
+    </nav>
+
+    <div class="sidebar-tags">
+      <span class="sidebar-tag-label">Etiquetas</span>
+      <div class="sidebar-tag-list">
+        <span class="sidebar-tag">IDOR</span>
+        <span class="sidebar-tag">Broken Access Control</span>
+        <span class="sidebar-tag">Path Traversal</span>
+        <span class="sidebar-tag">OWASP A01:2021</span>
+      </div>
+    </div>
+
+    <div class="sidebar-team">
+      <span class="sidebar-team-label">Equipo</span>
+      <div class="sidebar-member">
+        <div class="sidebar-member-avatar">G</div>
+        <div class="sidebar-member-info">
+          <div class="name">Griz</div>
+          <div class="role">Grupo 9</div>
+        </div>
+      </div>
+      <div class="sidebar-member">
+        <div class="sidebar-member-avatar">L</div>
+        <div class="sidebar-member-info">
+          <div class="name">Leonardo Zambrano</div>
+          <div class="role">Grupo 9</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main-content">
+
+    <div class="inst-banner">
+      <div class="inst-left">
+        <div class="inst-seal">ULEAM</div>
+        <div class="inst-text">
+          <div class="uni">Universidad Laica Eloy Alfaro de Manabí</div>
+          <div class="ext">Extensión Chone · Ingeniería en Software</div>
+        </div>
+      </div>
+      <div class="inst-right">
+        <span class="inst-pill">Ciberseguridad</span>
+        <span class="inst-pill">Grupo 9</span>
+      </div>
+    </div>
+
+    <section class="hero-modern">
+      <div class="hero-inner">
+        <span class="hero-tag-modern">Caso de estudio</span>
+        <h1>Cuando una API confía <span>demasiado</span></h1>
+        <p>Lecciones de Path Traversal y Control de Acceso: cómo un simple parámetro <code class="ic">id</code> expuso las calificaciones de otros estudiantes.</p>
+        <div class="hero-pills">
+          <span class="hero-pill">IDOR</span>
+          <span class="hero-pill">Broken Access Control</span>
+          <span class="hero-pill">Shift Left Security</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="related-cases">
+      <div class="related-cases-header">
+        <span class="section-label">Biblioteca de casos</span>
+        <h3>Casos de ciberseguridad relacionados</h3>
+      </div>
+      <div class="related-cases-grid">
+        <article class="case-card">
+          <h4>Caso 1 – El acceso inesperado al sistema académico</h4>
+          <p>Durante una auditoría interna se detectó que algunos usuarios lograron acceder al sistema sin credenciales válidas. Varios estudiantes reportaron accesos sospechosos fuera del horario habitual, lo que evidenció un problema de autenticación y monitoreo.</p>
+        </article>
+        <article class="case-card featured">
+          <h4>Caso 5 – La API que mostraba demasiada información</h4>
+          <p>La nueva aplicación móvil institucional consultaba una API para mostrar calificaciones. Un estudiante descubrió que podía modificar el parámetro enviado por la aplicación y consultar información académica de otros usuarios.</p>
+        </article>
+      </div>
+    </section>
+
+    <div class="page">
+
+      <section class="section" id="que-sucedio">
+        <span class="section-label">01 / Contexto</span>
+        <h2>¿Qué sucedió?</h2>
+        <p>La aplicación móvil consultaba una API para mostrar las calificaciones de cada estudiante. La API recibía un identificador (<code class="ic">id</code>) enviado desde la aplicación y devolvía las notas correspondientes. Sin embargo, el sistema no comprobaba que el usuario autenticado fuera el propietario de la información solicitada.</p>
+        <p>Debido a ello, un estudiante descubrió que podía modificar el valor del parámetro <code class="ic">id</code> en la petición y acceder a las calificaciones de otros estudiantes, exponiendo información académica confidencial y vulnerando la privacidad de los usuarios.</p>
+
+        <div class="quote">
+          Un parámetro tan simple como un <code class="ic">id</code> puede convertirse en un riesgo importante cuando el sistema confía en él sin verificar su autorización.
+          <cite>Grupo 9 · Lecciones del caso</cite>
+        </div>
+      </section>
+
+      <section class="section" id="vulnerabilidad">
+        <span class="section-label">02 / Análisis</span>
+        <h2>Vulnerabilidad detectada</h2>
+
+        <div class="def-grid">
+          <div class="def-card">
+            <span class="def-source">Tipo</span>
+            <p>Control de acceso roto (Broken Access Control), específicamente una vulnerabilidad de tipo IDOR (Insecure Direct Object Reference). El código evidencia un problema de control de acceso, ya que permite consultar información de otros usuarios modificando un parámetro de la solicitud.</p>
+          </div>
+          <div class="def-card">
+            <span class="def-source">OWASP Top 10</span>
+            <p>Pertenece a la categoría A01:2021 – Broken Access Control. Se produce porque la aplicación no verifica si el usuario autenticado tiene autorización para acceder a la información solicitada.</p>
+          </div>
+          <div class="def-card">
+            <span class="def-source">Impacto</span>
+            <p>Compromete la confidencialidad de la información académica: datos privados pueden ser visualizados por personas que no tienen permiso para acceder a ellos.</p>
+          </div>
+          <div class="def-card">
+            <span class="def-source">Consecuencias</span>
+            <p>Puede provocar pérdida de confianza en el sistema institucional, afectar la privacidad de los estudiantes e incluso generar problemas legales de protección de datos.</p>
+          </div>
+        </div>
+
+        <span class="section-subhead">¿Por qué existe la vulnerabilidad?</span>
+        <p>La API recibe el parámetro <code class="ic">id</code> enviado por el usuario y lo utiliza directamente para consultar la base de datos, sin verificar que ese identificador corresponda al usuario que inició sesión. El sistema confía en un dato proporcionado por el cliente sin comprobar autorización.</p>
+        <p>Aunque el escenario asignado corresponde a Path Traversal, el código analizado presenta una vulnerabilidad de la misma familia conceptual: en ambos casos, el atacante manipula un valor de entrada que el sistema utiliza sin validar la autorización. El principio de "nunca confiar en la entrada del cliente" aplica transversalmente. El código original y sus versiones corregidas se muestran al final de esta página, en la sección 09.</p>
+      </section>
+
+      <section class="section" id="prevencion">
+        <span class="section-label">03 / Shift Left Security</span>
+        <h2>¿Cómo se habría evitado?</h2>
+        <p>Aplicando el enfoque Shift Left Security: incorporar la seguridad desde las primeras etapas del desarrollo y no únicamente cuando la aplicación ya está terminada.</p>
+
+        <div class="principles">
+          <div class="pr-item">
+            <div class="pr-num">1</div>
+            <div class="pr-body">
+              <strong>Análisis</strong>
+              <p>Identificar los datos sensibles (calificaciones), definir qué usuarios pueden acceder a ellos y analizar los riesgos de permitir que un parámetro del cliente controle el acceso.</p>
+            </div>
+          </div>
+          <div class="pr-item">
+            <div class="pr-num">2</div>
+            <div class="pr-body">
+              <strong>Diseño</strong>
+              <p>Definir mecanismos de autorización para que la API verifique que el usuario solo consulte sus propias calificaciones, y validar todos los parámetros recibidos.</p>
+            </div>
+          </div>
+          <div class="pr-item">
+            <div class="pr-num">3</div>
+            <div class="pr-body">
+              <strong>Desarrollo</strong>
+              <p>Implementar controles de autorización antes de consultar la base de datos, validar parámetros, usar listas blancas de rutas y nunca concatenar entrada del usuario directamente.</p>
+            </div>
+          </div>
+          <div class="pr-item">
+            <div class="pr-num">4</div>
+            <div class="pr-body">
+              <strong>Pruebas</strong>
+              <p>Realizar pruebas funcionales y de seguridad que comprueben que un usuario no pueda acceder a información de otro modificando el parámetro <code class="ic">id</code>.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="cite-note">Detectar y corregir estos problemas antes de producción reduce el riesgo y el costo de la corrección.</div>
+      </section>
+
+      <section class="section" id="pruebas">
+        <span class="section-label">04 / Verificación</span>
+        <h2>¿Qué pruebas utilizarías?</h2>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Vulnerabilidad</th><th>SAST</th><th>DAST</th><th>Manual</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>IDOR</td>
+                <td>Revisar el código para detectar falta de validaciones y controles de autorización.</td>
+                <td>Modificar el parámetro id de la API para verificar acceso a información ajena.</td>
+                <td>Probar con distintos identificadores en Postman o Burp Suite.</td>
+              </tr>
+              <tr>
+                <td>Path Traversal</td>
+                <td>Identificar uso inseguro de rutas de archivos proporcionadas por el usuario.</td>
+                <td>Enviar rutas como ../../archivo para comprobar acceso no autorizado.</td>
+                <td>Intentar acceder manualmente a archivos del servidor modificando la ruta.</td>
+              </tr>
+              <tr>
+                <td>Validación de entradas</td>
+                <td>Verificar que el código valide correctamente los datos recibidos.</td>
+                <td>Enviar valores alterados o inesperados y observar la respuesta.</td>
+                <td>Introducir distintos valores y verificar que se rechacen entradas inválidas.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="section" id="herramientas">
+        <span class="section-label">05 / Toolkit</span>
+        <h2>¿Qué herramientas podrían utilizarse?</h2>
+
+        <div class="benefits">
+          <div class="benefit-card">
+            <span class="icon">🛰️</span>
+            <strong>Burp Suite</strong>
+            <p>Intercepta las peticiones hacia la API para modificar el parámetro id y comprobar acceso a calificaciones ajenas, además de probar Path Traversal con rutas tipo ../../archivo.txt.</p>
+          </div>
+          <div class="benefit-card">
+            <span class="icon">🧩</span>
+            <strong>SonarQube</strong>
+            <p>Análisis estático (SAST) del código antes de publicar: detecta falta de validación de parámetros y controles de autorización insuficientes.</p>
+          </div>
+          <div class="benefit-card">
+            <span class="icon">🕷️</span>
+            <strong>OWASP ZAP</strong>
+            <p>Pruebas dinámicas (DAST) sobre la aplicación en funcionamiento: envía solicitudes modificadas para detectar IDOR y Path Traversal sin revisar el código fuente.</p>
+          </div>
+        </div>
+
+        <span class="section-subhead">¿Por qué escogimos esas tres?</span>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Herramienta</th><th>Tipo</th><th>¿Para qué sirve en este caso?</th></tr></thead>
+            <tbody>
+              <tr><td>Burp Suite</td><td>Manual / Pentesting</td><td>Interceptar y modificar el parámetro id y probar rutas de Path Traversal.</td></tr>
+              <tr><td>SonarQube</td><td>SAST</td><td>Analizar el código y detectar falta de validaciones y controles de acceso.</td></tr>
+              <tr><td>OWASP ZAP</td><td>DAST</td><td>Analizar la aplicación en ejecución e intentar explotar vulnerabilidades automáticamente.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="section" id="incidente">
+        <span class="section-label">06 / Consecuencias</span>
+        <h2>¿Qué incidente podría generar?</h2>
+        <span class="section-subhead">Exposición de datos</span>
+        <p>El Broken Access Control (IDOR) puede generar exposición de datos: un usuario autenticado accede a información académica de otros estudiantes simplemente modificando el parámetro <code class="ic">id</code>, sin necesidad de contraseñas ni técnicas complejas.</p>
+        <p>Si además existiera Path Traversal, un atacante podría acceder a archivos internos del servidor, aumentando la exposición de información sensible.</p>
+
+        <span class="section-subhead">¿Por qué exposición de datos y no otro incidente?</span>
+        <p>El problema del código es que la información se revela a personas no autorizadas. No hay evidencia de cifrado de archivos (ransomware), caída del servidor (DDoS) o interceptación de comunicaciones (MITM).</p>
+      </section>
+
+      <section class="section" id="respuesta">
+        <span class="section-label">07 / Plan de acción</span>
+        <h2>¿Cómo responderías al incidente?</h2>
+
+        <div class="mejoras">
+          <div class="mejora">
+            <span class="mejora-icon"></span>
+            <div><strong>1. Preparación</strong><p>Políticas de seguridad, respaldos, controles de acceso, monitoreo de la API y capacitación en Shift Left Security.</p></div>
+          </div>
+          <div class="mejora">
+            <span class="mejora-icon"></span>
+            <div><strong>2. Detección</strong><p>Revisar logs de la API en busca de cambios inusuales en el parámetro id, o reportes de estudiantes y alertas de monitoreo.</p></div>
+          </div>
+          <div class="mejora">
+            <span class="mejora-icon"></span>
+            <div><strong>3. Contención</strong><p>Limitar el acceso a la API vulnerable, bloquear cuentas sospechosas y reforzar validaciones mientras se corrige.</p></div>
+          </div>
+          <div class="mejora">
+            <span class="mejora-icon"></span>
+            <div><strong>4. Erradicación</strong><p>Corregir el código para verificar que el usuario solo acceda a sus propias calificaciones y revisar módulos similares.</p></div>
+          </div>
+          <div class="mejora">
+            <span class="mejora-icon"></span>
+            <div><strong>5. Recuperación</strong><p>Restaurar el funcionamiento normal verificando pruebas de seguridad satisfactorias y monitoreo continuo.</p></div>
+          </div>
+          <div class="mejora">
+            <span class="mejora-icon"></span>
+            <div><strong>6. Lecciones aprendidas</strong><p>La seguridad no se implementa solo al final: validar siempre los datos y aplicar controles de autorización durante todo el ciclo.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="demo">
+        <span class="section-label">08 </span>
+        <h2>Demo interactiva</h2>
+        <p>Simulá la petición que hacía la app móvil a la API de calificaciones. Elegí el modo <strong>vulnerable</strong> (como estaba el código original) o <strong>seguro</strong> (con la corrección aplicada), cambiá el <code class="ic">id</code> y enviá la solicitud como lo haría un atacante.</p>
+
+        <div class="demo-box">
+          <div class="demo-toggle">
+            <button type="button" id="btnVuln" class="active vuln" onclick="setMode('vuln')">⚠ Modo vulnerable</button>
+            <button type="button" id="btnSafe" class="safe" onclick="setMode('safe')">✓ Modo corregido</button>
+          </div>
+
+          <p class="demo-note">Sesión simulada: estás autenticado como <strong>estudiante_id = 101</strong> (Griz). Probá pedir las calificaciones de otro <code class="ic">id</code>, por ejemplo 102 o 103.</p>
+
+          <div class="demo-row">
+            <label for="idInput">GET /calificaciones?id=</label>
+            <input type="text" id="idInput" value="101">
+            <button type="button" class="send" onclick="enviarPeticion()">Enviar petición</button>
+          </div>
+
+          <div class="demo-output">
+            <div class="demo-output-header">Respuesta de la API</div>
+            <div class="demo-output-body" id="demoOutput">Esperando solicitud…</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="leccion">
+        <span class="section-label">09 / Cierre</span>
+        <h2>Lección para futuros desarrolladores</h2>
+        <p>No basta con que una aplicación funcione correctamente; también es necesario asegurarse de que la información esté protegida. Un parámetro tan simple como un <code class="ic">id</code> puede convertirse en una vulnerabilidad si el sistema confía en los datos enviados por el usuario sin las validaciones y controles de autorización correspondientes.</p>
+        <p>Incorporar la seguridad desde las primeras etapas del desarrollo evita riesgos mayores y reduce el costo de corregirlos posteriormente. Realizar pruebas de seguridad, usar herramientas especializadas y seguir buenas prácticas ayuda a prevenir vulnerabilidades como IDOR y Path Traversal.</p>
+
+        <div class="quote">
+          La seguridad no debe verse como un complemento del proyecto, sino como una parte esencial de todo el proceso de desarrollo para proteger la información y ofrecer aplicaciones más confiables.
+          <cite>Grupo 9 · Conclusión final</cite>
+        </div>
+      </section>
+
+      <section class="section" id="codigo">
+        <span class="section-label">10 / Evidencia técnica</span>
+        <h2>Código: antes y después</h2>
+        <p>Este es el servlet original tal como fue entregado para el análisis, seguido de tres formas distintas de corregirlo.</p>
+
+        <div class="code-wrap">
+          <div class="code-header vuln">⚠ Código vulnerable (original)</div>
+          <pre><span class="kw">@WebServlet</span>(<span class="str">"/api/notas"</span>)
+<span class="kw">protected void</span> doGet(<span class="type">HttpServletRequest</span> request,
+            <span class="type">HttpServletResponse</span> response)
+            <span class="kw">throws</span> IOException {
+
+    <span class="type">String</span> usuario =
+        (<span class="type">String</span>) session.getAttribute(<span class="str">"user"</span>);
+
+    <span class="type">String</span> estudiante =
+        request.getParameter(<span class="str">"id"</span>); <span class="cmt">// viene directo del cliente</span>
+
+    <span class="type">String</span> consulta =
+        <span class="danger">"SELECT * FROM notas WHERE estudiante="</span>
+        <span class="danger">+ estudiante;</span> <span class="cmt">// concatenado, sin validar propietario</span>
+
+    <span class="type">Statement</span> st = con.createStatement();
+    <span class="type">ResultSet</span> rs = st.executeQuery(consulta);
+
+    while(rs.next()){
+        response.getWriter().println(
+            rs.getString(<span class="str">"asignatura"</span>)
+            + <span class="str">" - "</span>
+            + rs.getString(<span class="str">"nota"</span>)
+        );
+    }
+}</pre>
+        </div>
+
+        <span class="section-subhead">Tres formas de corregirlo</span>
+
+        <div class="code-wrap">
+          <div class="code-header safe">✓ Opción 1 — PreparedStatement + id de sesión</div>
+          <pre><span class="cmt">// Se ignora el parámetro "id" del cliente y se usa el id de la sesión</span>
+<span class="type">String</span> estudianteId =
+    (<span class="type">String</span>) session.getAttribute(<span class="str">"userId"</span>);
+
+<span class="type">String</span> sql = <span class="good">"SELECT asignatura, nota FROM notas WHERE estudiante = ?"</span>;
+<span class="type">PreparedStatement</span> ps = con.prepareStatement(sql);
+ps.setString(<span class="kw">1</span>, estudianteId);
+<span class="type">ResultSet</span> rs = ps.executeQuery();
+
+while(rs.next()){
+    response.getWriter().println(
+        rs.getString(<span class="str">"asignatura"</span>) + <span class="str">" - "</span> + rs.getString(<span class="str">"nota"</span>)
+    );
+}</pre>
+        </div>
+
+        <div class="code-wrap">
+          <div class="code-header safe">✓ Opción 2 — Verificación explícita de propiedad</div>
+          <pre><span class="cmt">// Se acepta el id solicitado, pero se valida contra el de la sesión</span>
+<span class="type">String</span> estudianteId = request.getParameter(<span class="str">"id"</span>);
+<span class="type">String</span> usuarioSesion = (<span class="type">String</span>) session.getAttribute(<span class="str">"userId"</span>);
+
+<span class="kw">if</span> (!estudianteId.equals(usuarioSesion)) {
+    response.setStatus(<span class="kw">403</span>);
+    response.getWriter().println(<span class="danger">"Acceso no autorizado"</span>);
+    <span class="kw">return</span>;
+}
+
+<span class="type">String</span> sql = <span class="good">"SELECT asignatura, nota FROM notas WHERE estudiante = ?"</span>;
+<span class="type">PreparedStatement</span> ps = con.prepareStatement(sql);
+ps.setString(<span class="kw">1</span>, estudianteId);
+<span class="type">ResultSet</span> rs = ps.executeQuery();</pre>
+        </div>
+
+        <div class="code-wrap">
+          <div class="code-header safe">✓ Opción 3 — Autorización por rol (docente/estudiante)</div>
+          <pre><span class="cmt">// Un docente puede consultar cualquier id; un estudiante, solo el propio</span>
+<span class="type">String</span> estudianteId = request.getParameter(<span class="str">"id"</span>);
+<span class="type">String</span> usuarioSesion = (<span class="type">String</span>) session.getAttribute(<span class="str">"userId"</span>);
+<span class="type">String</span> rol = (<span class="type">String</span>) session.getAttribute(<span class="str">"rol"</span>);
+
+<span class="kw">boolean</span> autorizado = rol.equals(<span class="str">"DOCENTE"</span>)
+    || estudianteId.equals(usuarioSesion);
+
+<span class="kw">if</span> (!autorizado) {
+    response.setStatus(<span class="kw">403</span>);
+    response.getWriter().println(<span class="danger">"Acceso no autorizado"</span>);
+    <span class="kw">return</span>;
+}
+
+<span class="type">String</span> sql = <span class="good">"SELECT asignatura, nota FROM notas WHERE estudiante = ?"</span>;
+<span class="type">PreparedStatement</span> ps = con.prepareStatement(sql);
+ps.setString(<span class="kw">1</span>, estudianteId);
+<span class="type">ResultSet</span> rs = ps.executeQuery();</pre>
+        </div>
+
+        <div class="mejoras">
+          <div class="mejora">
+            <span class="mejora-icon"></span>
+            <div><strong>PreparedStatement en las tres</strong><p>Ninguna versión concatena el parámetro en el SQL: se elimina también el riesgo de inyección SQL.</p></div>
+          </div>
+          <div class="mejora">
+            <span class="mejora-icon"></span>
+            <div><strong>Distinta estrategia de autorización</strong><p>Opción 1 ignora el parámetro del cliente; Opción 2 lo valida contra la sesión; Opción 3 añade control por rol.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="crucigrama">
+        <span class="section-label">11 / </span>
+        <h2>Crucigrama</h2>
+        <p>Ocho términos que aparecen a lo largo de este documento. Completá la cuadrícula y presioná "Verificar". Al escribir una letra, el foco avanza automáticamente a la siguiente celda de la palabra.</p>
+
+        <div class="crossword-wrap">
+          <div class="crossword-controls">
+            <div class="crossword-grid" id="cwGrid"></div>
+            <div class="crossword-actions">
+              <button type="button" class="cw-check-btn" onclick="verificarCrucigrama()">Verificar</button>
+              <div class="cw-result" id="cwResult"></div>
+            </div>
+          </div>
+
+          <div class="crossword-clues">
+            <h4>Horizontales</h4>
+<ol>
+  <li><strong>2.</strong> Control que verifica que un usuario solo pueda acceder a sus propios datos. </li>
+  <li><strong>6.</strong> Vulnerabilidad que intenta acceder a archivos no autorizados manipulando rutas. </li>
+  <li><strong>8.</strong> Herramienta utilizada para interceptar y modificar peticiones HTTP. </li>
+</ol>
+<h4>Verticales</h4>
+<ol>
+  <li><strong>1.</strong> Herramienta utilizada para realizar análisis estático del código (SAST). </li>
+  <li><strong>3.</strong> Organización que publica el Top 10 de vulnerabilidades web. </li>
+  <li><strong>4.</strong> Vulnerabilidad que permite acceder a información de otros usuarios modificando un identificador. </li>
+  <li><strong>5.</strong> Herramienta de OWASP empleada para realizar pruebas dinámicas (DAST). </li>
+  <li><strong>7.</strong> Interfaz que recibe las solicitudes de la aplicación móvil para consultar las calificaciones. </li>
+</ol>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="reflexion">
+        <span class="section-label">12 </span>
+        <h2>Reflexión final</h2>
+        <p><strong>¿Qué fue más importante en este caso: corregir la vulnerabilidad o evitar que aparezca?</strong></p>
+
+        <div class="reflexion-box">
+          <h4>Nuestra posición</h4>
+          <p>Consideramos que, si bien corregir la vulnerabilidad fue urgente y necesario para detener el daño inmediato, lo más importante a largo plazo fue evitar que apareciera. Corregir el código resolvió el síntoma: el parámetro <code class="ic">id</code> dejó de usarse sin validación. Pero el problema de fondo —no incorporar controles de autorización desde el análisis y el diseño— seguiría existiendo en cualquier otra función que el equipo desarrollara después, si no se cambia el proceso.</p>
+          <p>Aplicar Shift Left Security significa justamente eso: mover la seguridad hacia las primeras etapas para que vulnerabilidades como esta nunca lleguen a producción. Una corrección aislada protege una sola API; una prevención sistemática (revisiones de diseño, PreparedStatement como estándar, pruebas SAST/DAST en el pipeline, checklist de autorización) protege todas las que vengan.</p>
+          <p>Por eso, aunque ambas acciones son necesarias, la prevención es la que realmente reduce el riesgo del sistema completo, mientras que la corrección solo reduce el riesgo del caso puntual que ya fue detectado.</p>
+        </div>
+      </section>
+
+    </div>
+
+    <footer>
+      Proyecto <span>Shift Left Security</span> · Grupo 9 · Universidad Laica Eloy Alfaro de Manabí
+      <span class="sub">Extensión Chone — Ingeniería en Software</span>
+    </footer>
+
+  </div>
+</div>
+<script src="js/script.js"></script>
+
+</body>
+</html>
